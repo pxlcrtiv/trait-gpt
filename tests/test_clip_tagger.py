@@ -3,19 +3,16 @@ skipped when the model is not cached (suite stays green offline)."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from trait_gpt import clip_tagger
-from trait_gpt.clip_tagger import (  # noqa: F401  (imported for monkeypatch targets)
-    CLIP_CACHE_MARKER,
+from trait_gpt.clip_tagger import (
     ClipTagger,
     clip_model_cached,
     keyword_tags,
     tag_token,
 )
-from trait_gpt.models import TaggedAttributes, Token
+from trait_gpt.models import Token
 
 
 class TestCacheCompleteness:
@@ -24,23 +21,25 @@ class TestCacheCompleteness:
     count as cached, or the tagger would try to load truncated weights."""
 
     def test_partial_download_not_cached(self, monkeypatch, tmp_path) -> None:
-        marker = tmp_path / "hub" / "models--openai--clip-vit-base-patch32"
+        hub = tmp_path / "hub"
+        monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+        marker = hub / "models--openai--clip-vit-base-patch32"
         (marker / "snapshots" / "partial").mkdir(parents=True)
         # Download in progress: blobs present but no committed weights file.
         (marker / "snapshots" / "partial" / "pytorch_model.bin.incomplete").write_text("x")
-        monkeypatch.setattr(clip_tagger, "CLIP_CACHE_MARKER", marker)
         assert not clip_model_cached()
 
     def test_committed_weights_cached(self, monkeypatch, tmp_path) -> None:
-        marker = tmp_path / "hub" / "models--openai--clip-vit-base-patch32"
+        hub = tmp_path / "hub"
+        monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+        marker = hub / "models--openai--clip-vit-base-patch32"
         snap = marker / "snapshots" / "final"
         snap.mkdir(parents=True)
         (snap / "pytorch_model.bin").write_bytes(b"weights")
-        monkeypatch.setattr(clip_tagger, "CLIP_CACHE_MARKER", marker)
         assert clip_model_cached()
 
     def test_missing_marker_not_cached(self, monkeypatch, tmp_path) -> None:
-        monkeypatch.setattr(clip_tagger, "CLIP_CACHE_MARKER", tmp_path / "nope")
+        monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "nope"))
         assert not clip_model_cached()
 
 
@@ -89,10 +88,8 @@ class TestClipPath:
         assert result.tags == ["pixel art", "cute"]
         assert result.scores["pixel art"] == 0.9
 
-    def test_require_cached_blocks_when_not_cached(self, monkeypatch) -> None:
-        monkeypatch.setattr(
-            clip_tagger, "CLIP_CACHE_MARKER", Path("/definitely/not/cached")
-        )
+    def test_require_cached_blocks_when_not_cached(self, monkeypatch, tmp_path) -> None:
+        monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "definitely-not-cached"))
         assert not clip_model_cached()
         tagger = ClipTagger(require_cached=True)
         assert tagger.available() is False
