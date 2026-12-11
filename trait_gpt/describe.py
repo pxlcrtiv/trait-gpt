@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 
+from .hf_cache import model_cached_by_id
 from .models import Description, Token
 
 BLIP_MODEL = "Salesforce/blip-image-captioning-base"
@@ -56,16 +57,9 @@ class BlipDescriber:
 
     @staticmethod
     def _model_cached() -> bool:
-        from pathlib import Path
-
-        from .hf_cache import model_cached
-
-        marker = Path.home() / ".cache" / "huggingface" / "hub" / (
-            "models--Salesforce--blip-image-captioning-base"
-        )
-        # Single source of truth for cache completeness (handles partial
-        # *.incomplete downloads consistently with the CLIP path).
-        return model_cached(marker, "pytorch_model.bin")
+        # Single source of truth for cache location + completeness (handles
+        # partial *.incomplete downloads consistently with the CLIP path).
+        return model_cached_by_id(BLIP_MODEL, "pytorch_model.bin")
 
     def _ensure_pipe(self):
         if self._processor is None:

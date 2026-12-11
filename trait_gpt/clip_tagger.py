@@ -18,31 +18,21 @@ Every result carries its method, so UIs and logs can label which path ran.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
+from .hf_cache import cache_dir_for, model_cached_by_id
 from .models import DEFAULT_ATTRIBUTE_CANDIDATES, TaggedAttributes, Token
 
 CLIP_MODEL = "openai/clip-vit-base-patch32"
 _CLIP_WEIGHTS = "pytorch_model.bin"
-CLIP_CACHE_MARKER = Path.home() / ".cache" / "huggingface" / "hub" / (
-    "models--openai--clip-vit-base-patch32"
-)
-
-
-def _model_complete(marker: Path, weights_name: str) -> bool:
-    """Deprecated alias for :func:`trait_gpt.hf_cache.model_cached`.
-
-    Resolved at call time so monkeypatching ``trait_gpt.hf_cache.model_cached``
-    propagates consistently (mirrors :class:`BlipDescriber._model_cached`).
-    """
-    from .hf_cache import model_cached
-
-    return model_cached(marker, weights_name)
+# Import-time snapshot of the cache dir, kept for callers that reference the
+# path directly. The authoritative completeness check resolves the location
+# at call time via hf_cache (honouring HF_HUB_CACHE / HF_HOME).
+CLIP_CACHE_MARKER = cache_dir_for(CLIP_MODEL)
 
 
 def clip_model_cached() -> bool:
     """True if the CLIP model is fully in the local HF cache (no download)."""
-    return _model_complete(CLIP_CACHE_MARKER, _CLIP_WEIGHTS)
+    return model_cached_by_id(CLIP_MODEL, _CLIP_WEIGHTS)
 
 # trait value -> attribute tags (keyword fallback)
 _KEYWORD_TAGS: dict[str, list[str]] = {
