@@ -25,7 +25,8 @@ import streamlit as st
 from trait_gpt.clip_tagger import clip_model_cached, tag_token
 from trait_gpt.collection import CollectionError, load_collection
 from trait_gpt.describe import describe_token
-from trait_gpt.rarity import as_dataframe, rank_collection, trait_stats
+from trait_gpt.presentation import as_dataframe, find_rank, find_token, stats_rows
+from trait_gpt.rarity import rank_collection
 from trait_gpt.render import resolve_image
 
 PAGE_TITLE = "trait-gpt — NFT rarity + AI descriptions"
@@ -42,16 +43,6 @@ def load(_source: str) -> object:
 @st.cache_resource
 def clip_pipeline_available() -> bool:
     return clip_model_cached()
-
-
-def build_rows(collection) -> pd.DataFrame:
-    """Rarity table + trait column in one frame for st.dataframe."""
-    df = as_dataframe(collection)
-    by_id = {t.token_id: t for t in collection.tokens}
-    df["Traits"] = [
-        " · ".join(f"{k}={v}" for k, v in by_id[i].traits.items()) for i in df.index
-    ]
-    return df
 
 
 def main() -> None:
@@ -91,13 +82,13 @@ def main() -> None:
 
     # ---------------- Trait stats ----------------
     st.header("Trait statistics")
-    stats = trait_stats(collection)
+    stats = stats_rows(collection)
     cols = st.columns(max(1, len(stats)))
     for col, (trait, rows) in zip(cols, stats.items()):
         with col:
             st.markdown(f"**{trait}**")
             table = pd.DataFrame(
-                [{"value": r.value, "count": r.count, "frequency": f"{r.frequency:.1%}"} for r in rows]
+                [{**row, "frequency": f"{row['frequency']:.1%}"} for row in rows]
             )
             st.dataframe(table, hide_index=True, use_container_width=True)
 
@@ -107,10 +98,11 @@ def main() -> None:
         "score = mean trait rarity (N / count per trait value), normalized by "
         "trait count — see README for the exact formula. Rank 1 = rarest."
     )
-    table = build_rows(collection)
-    st.dataframe(table, hide_index=False, use_container_width=True, height=360)
-
     rankings = rank_collection(collection)
+    st.dataframe(
+        as_dataframe(collection, rankings), hide_index=False, use_container_width=True, height=360
+    )
+
     top = rankings[0]
     st.success(
         f"🏆 Rarest token: **#{top.token_id}** — score {top.score:.4f} "
@@ -119,9 +111,9 @@ def main() -> None:
 
     # ---------------- Token gallery ----------------
     st.header("Token gallery")
-    token_ids = [t.token_id for t in collection.tokens]
     deep_link = st.query_params.get("token")
-    default_idx = token_ids.index(int(deep_link)) if deep_link and deep_link.isdigit() and int(deep_link) in token_ids else 0
+    linked = find_token(collection, int(deep_link)) if deep_link and deep_link.isdigit() else None
+    default_idx = collection.tokens.index(linked) if linked is not None else 0
     token = st.selectbox(
         "Pick a token",
         collection.tokens,
@@ -156,7 +148,7 @@ def main() -> None:
             desc = describe_token(token, image, use_blip=use_blip)
         st.info(f"`{desc.method}` — {desc.text}")
 
-        rank_row = next(r for r in rankings if r.token_id == token.token_id)
+        rank_row = find_rank(rankings, token.token_id)
         st.markdown(
             f"**Rarity** — score {rank_row.score:.4f} · sum {rank_row.score_sum:.4f} "
             f"· rank **{rank_row.rank}** of {collection.n_tokens} · percentile {rank_row.percentile:.1f}"

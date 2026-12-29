@@ -18,7 +18,8 @@ from pathlib import Path
 
 from .collection import load_collection
 from .describe import describe_token
-from .rarity import rank_collection, trait_stats
+from .presentation import find_token, rarity_rows, stats_rows
+from .rarity import rank_collection
 from .render import resolve_image, render_token_image
 from .clip_tagger import tag_token, clip_model_cached
 
@@ -28,13 +29,6 @@ def _out(obj: object, as_json: bool) -> None:
         print(json.dumps(obj, indent=2, default=str))
     else:
         print(obj)
-
-
-def _find_token(collection, token_id: int):
-    for token in collection.tokens:
-        if token.token_id == token_id:
-            return token
-    sys.exit(f"token #{token_id} not found in collection '{collection.name}'")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,10 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     collection = load_collection(args.collection)
 
     if args.command == "stats":
-        stats = {
-            trait: [{"value": r.value, "count": r.count, "frequency": round(r.frequency, 4)} for r in rows]
-            for trait, rows in trait_stats(collection).items()
-        }
+        stats = stats_rows(collection)
         if not args.as_json:
             print(f"Collection: {collection.name} ({collection.n_tokens} tokens, source={collection.source})")
             for trait, rows in stats.items():
@@ -88,10 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "rank":
-        ranks = rank_collection(collection)
-        if args.top > 0:
-            ranks = ranks[: args.top]
-        rows = [r.as_dict() for r in ranks]
+        rows = rarity_rows(rank_collection(collection), top=args.top)
         if not args.as_json:
             print(
                 f"{'#':>4}  {'score':>8}  {'sum':>8}  {'rank':>4}  {'pct':>6}  token"
@@ -105,7 +93,9 @@ def main(argv: list[str] | None = None) -> int:
             _out({"collection": collection.name, "n_tokens": collection.n_tokens, "rankings": rows}, True)
         return 0
 
-    token = _find_token(collection, args.token_id)
+    token = find_token(collection, args.token_id)
+    if token is None:
+        sys.exit(f"token #{args.token_id} not found in collection '{collection.name}'")
     if args.command == "describe":
         image = resolve_image(token, cache_dir="/tmp/trait-gpt-imgcache")
         desc = describe_token(token, image, use_blip=args.blip)

@@ -18,9 +18,9 @@ Single-context repo (this repo):
 /
 ├── CONTEXT.md
 ├── docs/adr/
-│   ├── 0001-event-sourced-orders.md
-│   └── 0002-postgres-for-write-model.md
-└── src/
+│   ├── 2026-01-15-event-sourced-orders.md
+│   └── 2026-02-02-postgres-for-write-model.md
+└── trait_gpt/
 ```
 
 ADRs in this repo are named `docs/adr/YYYY-MM-DD-short-title.md`.
