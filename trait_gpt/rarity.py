@@ -102,7 +102,7 @@ def rank_collection(collection: Collection) -> list[RarityRank]:
     """Score and rank every token; returns list sorted rarest-first.
 
     Use this to build the canonical rarity table (also exposed as
-    ``as_dataframe`` for pandas consumers).
+    ``presentation.as_dataframe`` for pandas consumers).
     """
     rarities = trait_rarity_map(collection)
     scored: list[tuple[float, float, Token]] = []
@@ -132,20 +132,6 @@ def rank_collection(collection: Collection) -> list[RarityRank]:
             )
         )
     return ranks
-
-
-def as_dataframe(collection: Collection) -> "object":  # noqa: ANN001
-    """Rarity table as a pandas DataFrame (rarest first).
-
-    Imported lazily so tests of the pure math never need pandas.
-    """
-    import pandas as pd
-
-    rows = [r.as_dict() for r in rank_collection(collection)]
-    df = pd.DataFrame(rows)
-    df = df.rename(columns={"token_id": "Token", "score": "Rarity score"})
-    df = df.set_index("Token")
-    return df
 
 
 def top_tokens(collection: Collection, k: int = 5) -> list[RarityRank]:
